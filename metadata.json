@@ -1,0 +1,6 @@
+{
+  "name": "SIPAR MI A FIRDAUS",
+  "description": "Sistem Perangkat Ajar MI AL FIRDAUS Berbasis Kurikulum Berbasis Cinta (KBC) untuk guru RA, MI, MTs, dan MA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
