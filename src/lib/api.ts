@@ -11,8 +11,16 @@ import type {
   Subject,
   TeacherProfile,
   TeachingModule,
-  User,
 } from '../types/sipar';
+import {
+  generateAssessmentPackage,
+  generateAtpRows,
+  generateCpDraft,
+  generateFullTeachingModule,
+  generateMaterialsAndLkpd,
+  refineSectionContent,
+  suggestProtaItems,
+} from './geminiClient';
 import { clearSavedSession, getSavedSessionToken, localStore } from './localStore';
 
 let authToken: string | null = getSavedSessionToken();
@@ -29,21 +37,6 @@ export function getAuthToken(): string | null {
     authToken = getSavedSessionToken();
   }
   return authToken;
-}
-
-async function requestAi<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Layanan AI belum tersedia (${res.status}). Anda tetap dapat mengisi secara manual.`);
-  }
-  return data as T;
 }
 
 export const api = {
@@ -106,9 +99,9 @@ export const api = {
   saveModule: (doc: TeachingModule) => localStore.saveModule(getAuthToken(), doc),
   deleteModule: (id: string) => localStore.deleteModule(getAuthToken(), id),
 
-  // AI Endpoints (Server Gemini proxy)
+  // AI Endpoints (Direct Google Gemini REST API from browser with VITE_GEMINI_API_KEY)
   aiCpDraft: (payload: { subjectName: string; jenjang: string; fase: string; elemen: string }) =>
-    requestAi<{ cpText: string; elemenSuggested: string }>('/api/ai/cp-draft', payload),
+    generateCpDraft(payload),
 
   aiProtaSuggest: (payload: {
     subjectName: string;
@@ -121,17 +114,7 @@ export const api = {
     cpTexts: string[];
     pancaCintaNames: string[];
     dplNames: string[];
-  }) =>
-    requestAi<{
-      items: Array<{
-        semester: 1 | 2;
-        bab: string;
-        tujuanPembelajaran: string;
-        jp: number;
-        pancaCinta: string[];
-        dpl: string[];
-      }>;
-    }>('/api/ai/prota-suggest', payload),
+  }) => suggestProtaItems(payload),
 
   aiAtpGenerate: (payload: {
     subjectName: string;
@@ -142,24 +125,7 @@ export const api = {
     protaSummary: string;
     pancaCintaContext: string;
     dplList: string[];
-  }) =>
-    requestAi<{
-      rows: Array<{
-        fase: string;
-        elemen: string;
-        cp: string;
-        tp: string;
-        alurUrut: number;
-        materiPokok: string;
-        alokasiWaktu: string;
-        dpl: string[];
-        pancaCinta: string[];
-        materiInsersi: string;
-        asesmen: string;
-        silabusKegiatan: string;
-        silabusSumber: string;
-      }>;
-    }>('/api/ai/atp-generate', payload),
+  }) => generateAtpRows(payload),
 
   aiModuleGenerate: (payload: {
     subjectName: string;
@@ -176,7 +142,7 @@ export const api = {
     materiInsersi: string;
     dpl: string[];
     pancaCintaContext: string;
-  }) => requestAi<{ moduleDraft: Record<string, unknown> }>('/api/ai/module-generate', payload),
+  }) => generateFullTeachingModule(payload),
 
   aiRefine: (payload: {
     action: 'generate' | 'perbaiki' | 'perpendek' | 'perpanjang' | 'ganti_kbc';
@@ -185,7 +151,7 @@ export const api = {
     contextInfo: string;
     kbcFocus?: string;
     isArabicSubject?: boolean;
-  }) => requestAi<{ html: string }>('/api/ai/refine', payload),
+  }) => refineSectionContent(payload),
 
   // Materials (+LKPD + Media) (LocalStorage)
   getMaterials: () => localStore.getMaterials(getAuthToken()),
@@ -222,7 +188,7 @@ export const api = {
     mode: 'all' | 'lkpd_only';
     modelAktivitas?: string;
     temaDesain?: string;
-  }) => requestAi<{ draft: Record<string, unknown> }>('/api/ai/materials-generate', payload),
+  }) => generateMaterialsAndLkpd(payload),
 
   aiAssessmentGenerate: (payload: {
     subjectName: string;
@@ -233,5 +199,5 @@ export const api = {
     tujuanPembelajaran: string;
     pancaCinta: string[];
     dpl: string[];
-  }) => requestAi<{ draft: Record<string, unknown> }>('/api/ai/assessment-generate', payload),
+  }) => generateAssessmentPackage(payload),
 };
