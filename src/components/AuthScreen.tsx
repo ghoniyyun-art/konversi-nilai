@@ -183,7 +183,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
 
           <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-            <span>Sesi dilindungi token terenkripsi dan data tersimpan aman per akun.</span>
+            <span>Akun guru, perangkat ajar, dan data nilai tersimpan aman di LocalStorage browser Anda.</span>
           </div>
         </div>
       </div>

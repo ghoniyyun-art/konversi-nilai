@@ -693,9 +693,9 @@ app.delete('/api/class-notes/:id', requireAuth, (req: AuthRequest, res) => {
 });
 
 // ==========================================
-// GEMINI AI ROUTES (Protected)
+// GEMINI AI ROUTES
 // ==========================================
-app.post('/api/ai/cp-draft', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/ai/cp-draft', async (req, res) => {
   try {
     const result = await generateCpDraft(req.body);
     res.json(result);
@@ -705,7 +705,7 @@ app.post('/api/ai/cp-draft', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-app.post('/api/ai/prota-suggest', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/ai/prota-suggest', async (req, res) => {
   try {
     const items = await suggestProtaItems(req.body);
     res.json({ items });
@@ -715,7 +715,7 @@ app.post('/api/ai/prota-suggest', requireAuth, async (req: AuthRequest, res) => 
   }
 });
 
-app.post('/api/ai/atp-generate', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/ai/atp-generate', async (req, res) => {
   try {
     const rows = await generateAtpRows(req.body);
     res.json({ rows });
@@ -725,7 +725,7 @@ app.post('/api/ai/atp-generate', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-app.post('/api/ai/module-generate', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/ai/module-generate', async (req, res) => {
   try {
     const moduleDraft = await generateFullTeachingModule(req.body);
     res.json({ moduleDraft });
@@ -735,7 +735,7 @@ app.post('/api/ai/module-generate', requireAuth, async (req: AuthRequest, res) =
   }
 });
 
-app.post('/api/ai/refine', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/ai/refine', async (req, res) => {
   try {
     const result = await refineSectionContent(req.body);
     res.json(result);
@@ -745,7 +745,7 @@ app.post('/api/ai/refine', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-app.post('/api/ai/materials-generate', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/ai/materials-generate', async (req, res) => {
   try {
     const draft = await generateMaterialsAndLkpd(req.body);
     res.json({ draft });
@@ -755,7 +755,7 @@ app.post('/api/ai/materials-generate', requireAuth, async (req: AuthRequest, res
   }
 });
 
-app.post('/api/ai/assessment-generate', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/ai/assessment-generate', async (req, res) => {
   try {
     const draft = await generateAssessmentPackage(req.body);
     res.json({ draft });

@@ -31,7 +31,7 @@ import { AssessmentsView } from './components/AssessmentsView';
 import { ClassNotesView } from './components/ClassNotesView';
 import { DashboardAndLibraryView, type AppNavRoute } from './components/DashboardAndLibraryView';
 import { Button } from './components/ui';
-import { api, setAuthToken } from './lib/api';
+import { api, getAuthToken, setAuthToken } from './lib/api';
 import {
   DEFAULT_KBC_REFERENCE,
   type AssessmentDoc,
@@ -207,6 +207,26 @@ export default function App() {
     setUser(loggedInUser);
     await hydrateAll();
   };
+
+  useEffect(() => {
+    let active = true;
+    const token = getAuthToken();
+    if (!token) return;
+    api
+      .me()
+      .then(async (res) => {
+        if (!active) return;
+        setUser(res.user);
+        await hydrateAll();
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthToken(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hydrateAll]);
 
   const handleLogout = () => {
     setAuthToken(null);

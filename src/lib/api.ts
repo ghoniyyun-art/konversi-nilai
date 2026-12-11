@@ -13,117 +13,102 @@ import type {
   TeachingModule,
   User,
 } from '../types/sipar';
+import { clearSavedSession, getSavedSessionToken, localStore } from './localStore';
 
-let authToken: string | null = null;
+let authToken: string | null = getSavedSessionToken();
 
 export function setAuthToken(token: string | null): void {
   authToken = token;
+  if (token === null) {
+    clearSavedSession();
+  }
 }
 
 export function getAuthToken(): string | null {
+  if (!authToken) {
+    authToken = getSavedSessionToken();
+  }
   return authToken;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> | undefined),
-  };
-  if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
-  }
-
-  const res = await fetch(path, { ...options, headers });
+async function requestAi<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Terjadi kesalahan (${res.status}).`);
+    throw new Error(data.error || `Layanan AI belum tersedia (${res.status}). Anda tetap dapat mengisi secara manual.`);
   }
   return data as T;
 }
 
 export const api = {
-  // Auth
-  register: (payload: { email: string; password: string; name: string }) =>
-    request<{ token: string; user: User }>('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
-  login: (payload: { email: string; password: string }) =>
-    request<{ token: string; user: User }>('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
-  me: () => request<{ user: User }>('/api/auth/me'),
+  // Auth (LocalStorage)
+  register: async (payload: { email: string; password: string; name: string }) => {
+    const res = await localStore.register(payload);
+    authToken = res.token;
+    return res;
+  },
+  login: async (payload: { email: string; password: string }) => {
+    const res = await localStore.login(payload);
+    authToken = res.token;
+    return res;
+  },
+  me: () => localStore.me(getAuthToken()),
 
-  // Profiles
-  getProfiles: () => request<{ profiles: TeacherProfile[] }>('/api/profiles'),
-  createProfile: (profile: Partial<TeacherProfile>) =>
-    request<{ id: string }>('/api/profiles', { method: 'POST', body: JSON.stringify(profile) }),
-  updateProfile: (id: string, profile: Partial<TeacherProfile>) =>
-    request<{ ok: boolean }>(`/api/profiles/${id}`, { method: 'PUT', body: JSON.stringify(profile) }),
-  activateProfile: (id: string) =>
-    request<{ ok: boolean }>(`/api/profiles/${id}/activate`, { method: 'POST' }),
-  deleteProfile: (id: string) =>
-    request<{ ok: boolean }>(`/api/profiles/${id}`, { method: 'DELETE' }),
+  // Profiles (LocalStorage)
+  getProfiles: () => localStore.getProfiles(getAuthToken()),
+  createProfile: (profile: Partial<TeacherProfile>) => localStore.createProfile(getAuthToken(), profile),
+  updateProfile: (id: string, profile: Partial<TeacherProfile>) => localStore.updateProfile(getAuthToken(), id, profile),
+  activateProfile: (id: string) => localStore.activateProfile(getAuthToken(), id),
+  deleteProfile: (id: string) => localStore.deleteProfile(getAuthToken(), id),
 
-  // Master Subjects & CP
-  getSubjects: () => request<{ subjects: Subject[] }>('/api/subjects'),
-  createSubject: (subject: Partial<Subject>) =>
-    request<{ id: string }>('/api/subjects', { method: 'POST', body: JSON.stringify(subject) }),
-  deleteSubject: (id: string) =>
-    request<{ ok: boolean }>(`/api/subjects/${id}`, { method: 'DELETE' }),
+  // Master Subjects & CP (LocalStorage)
+  getSubjects: () => localStore.getSubjects(getAuthToken()),
+  createSubject: (subject: Partial<Subject>) => localStore.createSubject(getAuthToken(), subject),
+  deleteSubject: (id: string) => localStore.deleteSubject(getAuthToken(), id),
 
-  getCp: () => request<{ items: CapaianPembelajaran[] }>('/api/cp'),
-  createCp: (cp: Partial<CapaianPembelajaran>) =>
-    request<{ id: string }>('/api/cp', { method: 'POST', body: JSON.stringify(cp) }),
-  updateCp: (id: string, cp: Partial<CapaianPembelajaran>) =>
-    request<{ ok: boolean }>(`/api/cp/${id}`, { method: 'PUT', body: JSON.stringify(cp) }),
-  deleteCp: (id: string) =>
-    request<{ ok: boolean }>(`/api/cp/${id}`, { method: 'DELETE' }),
+  getCp: () => localStore.getCp(getAuthToken()),
+  createCp: (cp: Partial<CapaianPembelajaran>) => localStore.createCp(getAuthToken(), cp),
+  updateCp: (id: string, cp: Partial<CapaianPembelajaran>) => localStore.updateCp(getAuthToken(), id, cp),
+  deleteCp: (id: string) => localStore.deleteCp(getAuthToken(), id),
 
-  // KBC Reference
-  getKbcReference: () => request<{ reference: KbcReferenceData }>('/api/kbc-reference'),
-  updateKbcReference: (reference: KbcReferenceData) =>
-    request<{ ok: boolean; reference: KbcReferenceData }>('/api/kbc-reference', {
-      method: 'PUT',
-      body: JSON.stringify({ reference }),
-    }),
+  // KBC Reference (LocalStorage)
+  getKbcReference: () => localStore.getKbcReference(getAuthToken()),
+  updateKbcReference: (reference: KbcReferenceData) => localStore.updateKbcReference(getAuthToken(), reference),
 
-  // Calendars
-  getCalendars: () => request<{ calendars: CalendarDoc[] }>('/api/calendars'),
-  saveCalendar: (doc: CalendarDoc) =>
-    request<{ calendar: CalendarDoc }>('/api/calendars', { method: 'POST', body: JSON.stringify(doc) }),
-  deleteCalendar: (id: string) =>
-    request<{ ok: boolean }>(`/api/calendars/${id}`, { method: 'DELETE' }),
+  // Calendars (LocalStorage)
+  getCalendars: () => localStore.getCalendars(getAuthToken()),
+  saveCalendar: (doc: CalendarDoc) => localStore.saveCalendar(getAuthToken(), doc),
+  deleteCalendar: (id: string) => localStore.deleteCalendar(getAuthToken(), id),
 
-  // Prota
-  getProta: () => request<{ items: ProtaDoc[] }>('/api/prota'),
-  saveProta: (doc: ProtaDoc) =>
-    request<{ item: ProtaDoc }>('/api/prota', { method: 'POST', body: JSON.stringify(doc) }),
-  deleteProta: (id: string) =>
-    request<{ ok: boolean }>(`/api/prota/${id}`, { method: 'DELETE' }),
+  // Prota (LocalStorage)
+  getProta: () => localStore.getProta(getAuthToken()),
+  saveProta: (doc: ProtaDoc) => localStore.saveProta(getAuthToken(), doc),
+  deleteProta: (id: string) => localStore.deleteProta(getAuthToken(), id),
 
-  // Promes
-  getPromes: () => request<{ items: PromesDoc[] }>('/api/promes'),
-  savePromes: (doc: PromesDoc) =>
-    request<{ item: PromesDoc }>('/api/promes', { method: 'POST', body: JSON.stringify(doc) }),
-  deletePromes: (id: string) =>
-    request<{ ok: boolean }>(`/api/promes/${id}`, { method: 'DELETE' }),
+  // Promes (LocalStorage)
+  getPromes: () => localStore.getPromes(getAuthToken()),
+  savePromes: (doc: PromesDoc) => localStore.savePromes(getAuthToken(), doc),
+  deletePromes: (id: string) => localStore.deletePromes(getAuthToken(), id),
 
-  // ATP / Silabus
-  getAtp: () => request<{ items: AtpDoc[] }>('/api/atp'),
-  saveAtp: (doc: AtpDoc) =>
-    request<{ item: AtpDoc }>('/api/atp', { method: 'POST', body: JSON.stringify(doc) }),
-  deleteAtp: (id: string) =>
-    request<{ ok: boolean }>(`/api/atp/${id}`, { method: 'DELETE' }),
+  // ATP / Silabus (LocalStorage)
+  getAtp: () => localStore.getAtp(getAuthToken()),
+  saveAtp: (doc: AtpDoc) => localStore.saveAtp(getAuthToken(), doc),
+  deleteAtp: (id: string) => localStore.deleteAtp(getAuthToken(), id),
 
-  // Teaching Modules
-  getModules: () => request<{ items: TeachingModule[] }>('/api/modules'),
-  saveModule: (doc: TeachingModule) =>
-    request<{ item: TeachingModule }>('/api/modules', { method: 'POST', body: JSON.stringify(doc) }),
-  deleteModule: (id: string) =>
-    request<{ ok: boolean }>(`/api/modules/${id}`, { method: 'DELETE' }),
+  // Teaching Modules (LocalStorage)
+  getModules: () => localStore.getModules(getAuthToken()),
+  saveModule: (doc: TeachingModule) => localStore.saveModule(getAuthToken(), doc),
+  deleteModule: (id: string) => localStore.deleteModule(getAuthToken(), id),
 
-  // AI Endpoints
+  // AI Endpoints (Server Gemini proxy)
   aiCpDraft: (payload: { subjectName: string; jenjang: string; fase: string; elemen: string }) =>
-    request<{ cpText: string; elemenSuggested: string }>('/api/ai/cp-draft', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    requestAi<{ cpText: string; elemenSuggested: string }>('/api/ai/cp-draft', payload),
 
   aiProtaSuggest: (payload: {
     subjectName: string;
@@ -137,7 +122,7 @@ export const api = {
     pancaCintaNames: string[];
     dplNames: string[];
   }) =>
-    request<{
+    requestAi<{
       items: Array<{
         semester: 1 | 2;
         bab: string;
@@ -146,7 +131,7 @@ export const api = {
         pancaCinta: string[];
         dpl: string[];
       }>;
-    }>('/api/ai/prota-suggest', { method: 'POST', body: JSON.stringify(payload) }),
+    }>('/api/ai/prota-suggest', payload),
 
   aiAtpGenerate: (payload: {
     subjectName: string;
@@ -158,7 +143,7 @@ export const api = {
     pancaCintaContext: string;
     dplList: string[];
   }) =>
-    request<{
+    requestAi<{
       rows: Array<{
         fase: string;
         elemen: string;
@@ -174,7 +159,7 @@ export const api = {
         silabusKegiatan: string;
         silabusSumber: string;
       }>;
-    }>('/api/ai/atp-generate', { method: 'POST', body: JSON.stringify(payload) }),
+    }>('/api/ai/atp-generate', payload),
 
   aiModuleGenerate: (payload: {
     subjectName: string;
@@ -191,11 +176,7 @@ export const api = {
     materiInsersi: string;
     dpl: string[];
     pancaCintaContext: string;
-  }) =>
-    request<{ moduleDraft: Record<string, unknown> }>('/api/ai/module-generate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => requestAi<{ moduleDraft: Record<string, unknown> }>('/api/ai/module-generate', payload),
 
   aiRefine: (payload: {
     action: 'generate' | 'perbaiki' | 'perpendek' | 'perpanjang' | 'ganti_kbc';
@@ -204,32 +185,22 @@ export const api = {
     contextInfo: string;
     kbcFocus?: string;
     isArabicSubject?: boolean;
-  }) =>
-    request<{ html: string }>('/api/ai/refine', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => requestAi<{ html: string }>('/api/ai/refine', payload),
 
-  // Materials (+LKPD + Media)
-  getMaterials: () => request<{ items: MaterialDoc[] }>('/api/materials'),
-  saveMaterial: (doc: MaterialDoc) =>
-    request<{ item: MaterialDoc }>('/api/materials', { method: 'POST', body: JSON.stringify(doc) }),
-  deleteMaterial: (id: string) =>
-    request<{ ok: boolean }>(`/api/materials/${id}`, { method: 'DELETE' }),
+  // Materials (+LKPD + Media) (LocalStorage)
+  getMaterials: () => localStore.getMaterials(getAuthToken()),
+  saveMaterial: (doc: MaterialDoc) => localStore.saveMaterial(getAuthToken(), doc),
+  deleteMaterial: (id: string) => localStore.deleteMaterial(getAuthToken(), id),
 
-  // Assessments
-  getAssessments: () => request<{ items: AssessmentDoc[] }>('/api/assessments'),
-  saveAssessment: (doc: AssessmentDoc) =>
-    request<{ item: AssessmentDoc }>('/api/assessments', { method: 'POST', body: JSON.stringify(doc) }),
-  deleteAssessment: (id: string) =>
-    request<{ ok: boolean }>(`/api/assessments/${id}`, { method: 'DELETE' }),
+  // Assessments (LocalStorage)
+  getAssessments: () => localStore.getAssessments(getAuthToken()),
+  saveAssessment: (doc: AssessmentDoc) => localStore.saveAssessment(getAuthToken(), doc),
+  deleteAssessment: (id: string) => localStore.deleteAssessment(getAuthToken(), id),
 
-  // Class Notes
-  getClassNotes: () => request<{ items: ClassNotesDoc[] }>('/api/class-notes'),
-  saveClassNote: (doc: ClassNotesDoc) =>
-    request<{ item: ClassNotesDoc }>('/api/class-notes', { method: 'POST', body: JSON.stringify(doc) }),
-  deleteClassNote: (id: string) =>
-    request<{ ok: boolean }>(`/api/class-notes/${id}`, { method: 'DELETE' }),
+  // Class Notes & Grades (LocalStorage)
+  getClassNotes: () => localStore.getClassNotes(getAuthToken()),
+  saveClassNote: (doc: ClassNotesDoc) => localStore.saveClassNote(getAuthToken(), doc),
+  deleteClassNote: (id: string) => localStore.deleteClassNote(getAuthToken(), id),
 
   // Stage 6-7 AI
   aiMaterialsGenerate: (payload: {
@@ -251,11 +222,7 @@ export const api = {
     mode: 'all' | 'lkpd_only';
     modelAktivitas?: string;
     temaDesain?: string;
-  }) =>
-    request<{ draft: Record<string, unknown> }>('/api/ai/materials-generate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => requestAi<{ draft: Record<string, unknown> }>('/api/ai/materials-generate', payload),
 
   aiAssessmentGenerate: (payload: {
     subjectName: string;
@@ -266,9 +233,5 @@ export const api = {
     tujuanPembelajaran: string;
     pancaCinta: string[];
     dpl: string[];
-  }) =>
-    request<{ draft: Record<string, unknown> }>('/api/ai/assessment-generate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => requestAi<{ draft: Record<string, unknown> }>('/api/ai/assessment-generate', payload),
 };
