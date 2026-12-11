@@ -57,11 +57,11 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
         <div className="lg:col-span-7 relative min-h-[260px] lg:min-h-[560px] bg-emerald-900 flex flex-col justify-between overflow-hidden">
           {!imgFailed ? (
             <img
-              src="/assets/aistudio/WhatsApp_Image_2026-12-10_at_17.30.02_3edafeca.jpeg"
+              src="/assets/aistudio/WhatsApp_Image_2026-12-11_at_07.22.26_da64cac4.jpeg"
               alt="Gedung Madrasah Ibtidaiyah Al Firdaus Wonogiri"
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
-              className="absolute inset-0 w-full h-full object-cover object-[center_78%]"
+              className="absolute inset-0 w-full h-full object-cover object-center"
             />
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-emerald-900 via-emerald-800 to-amber-900" />
