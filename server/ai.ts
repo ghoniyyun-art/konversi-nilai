@@ -15,7 +15,7 @@ function getAiClient(): GoogleGenAI {
   });
 }
 
-const MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-3.8-flash';
 
 export async function generateCpDraft(params: {
   subjectName: string;
